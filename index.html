@@ -309,30 +309,76 @@ form button:focus-visible {
 </footer>
 </div>
 </div>
+
+<script>
+      function obterLocalizacao() {
+  return new Promise(resolve => {
+    if (!navigator.geolocation) {
+      resolve(null);
+      return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+      posicao => {
+        resolve({
+          latitude: posicao.coords.latitude,
+          longitude: posicao.coords.longitude,
+          precisao_metros: posicao.coords.accuracy
+        });
+      },
+      erro => {
+        console.log(
+          "Localização não autorizada ou indisponível:",
+          erro.message
+        );
+
+        resolve(null);
+      },
+      {
+        enableHighAccuracy: true,
+        timeout: 10000,
+        maximumAge: 300000
+      }
+    );
+  });
+    }
+  </script>
+  
   <script>
   const URL_APPS_SCRIPT =
-    "https://script.google.com/macros/s/AKfycbzSHK0x594huZYBpnzf_fiJ45UN1phuMBLx13KLCfGJ5F2HkA3y9mxsjkMYdAzOExsG/exec";
+    "https://script.google.com/macros/s/AKfycbwJHWieglzhdPb0XQAsKz3N4ucAMieL3wRjTM6WwWb5ZpjxYf_5jipBYhrVoa0cdAuC/exec";
 
   const TOKEN_ACESSO = "meutoken-1974";
 
+  // Chave nova para não usar o registro antigo da sessão
+  const CHAVE_SESSAO = "acesso_com_localizacao_v2";
+
   async function registrarAcesso() {
     try {
-      if (sessionStorage.getItem("acesso_registrado")) {
+      if (sessionStorage.getItem(CHAVE_SESSAO)) {
         return;
       }
 
       const resposta = await fetch("https://ipapi.co/json/");
-      const localizacao = await resposta.json();
+      const ipData = await resposta.json();
+
+      const gps = await obterLocalizacao();
 
       const dados = {
         token: TOKEN_ACESSO,
-        ip: localizacao.ip || "",
-        pais: localizacao.country_name || "",
-        estado: localizacao.region || "",
-        cidade: localizacao.city || "",
-        provedor: localizacao.org || "",
+
+        ip: ipData.ip || "",
+        pais: ipData.country_name || "",
+        estado: ipData.region || "",
+        cidade: ipData.city || "",
+        provedor: ipData.org || "",
+
         pagina: window.location.href,
-        navegador: navigator.userAgent
+        navegador: navigator.userAgent,
+
+        latitude: gps?.latitude || "",
+        longitude: gps?.longitude || "",
+        precisao_metros: gps?.precisao_metros || ""
       };
 
       await fetch(URL_APPS_SCRIPT, {
@@ -344,12 +390,14 @@ form button:focus-visible {
         body: JSON.stringify(dados)
       });
 
-      sessionStorage.setItem("acesso_registrado", "true");
+      sessionStorage.setItem(CHAVE_SESSAO, "true");
+
     } catch (erro) {
-      console.error("Não foi possível registrar o acesso:", erro);
+      console.error("Erro ao registrar acesso:", erro);
     }
   }
 
+  // Esta chamada estava faltando
   registrarAcesso();
   </script>
 </body>
